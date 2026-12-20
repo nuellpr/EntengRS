@@ -2,6 +2,7 @@
 name = "enteng_rs"
 version = "0.1.0"
 edition = "2021"
+license = "MIT"
 description = "Aplikasi desktop portabel berbasis Rust + Tauri + React untuk mendiagnosis, meringankan, dan memperbaiki Windows 10 dan Windows 11."
 
 [[bin]]

@@ -17,6 +17,7 @@
   <img src="https://img.shields.io/badge/Tauri-2-24C8DB?logo=tauri&logoColor=white" alt="Tauri 2" />
   <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19" />
   <img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.8" />
+  <img src="https://img.shields.io/badge/lisensi-MIT-green" alt="Lisensi MIT" />
 </p>
 
 ---
@@ -314,4 +315,10 @@ git config core.hooksPath .githooks
 
 ## Lisensi
 
-Proyek ini belum memiliki lisensi resmi. Hubungi pemilik repositori sebelum menggunakan ulang kode.
+Proyek ini dirilis di bawah **Lisensi MIT**. Lihat file [`LICENSE`](LICENSE) untuk teks lengkap.
+
+```text
+Copyright (c) 2026 xNuelZ
+```
+
+Anda bebas menggunakan, menyalin, mengubah, menggabungkan, menerbitkan, mendistribusikan, mensublisensikan, dan/atau menjual salinan perangkat lunak ini, dengan syarat menyertakan pemberitahuan hak cipta dan izin di atas pada semua salinan atau bagian penting perangkat lunak.
