@@ -17,24 +17,22 @@ use crate::diagnostics::{
 use crate::history::{reconcile_interrupted_sessions, ReconcileReport};
 use crate::i18n::{lang_or_default, tr, tr_args};
 use crate::lightener::{
-    apply_setting_change, cleanup_to_recycle_bin, cleanup_via_quarantine,
+    apply_setting_change, cleaner_allowed_roots, cleanup_to_recycle_bin, cleanup_via_quarantine,
     compute_optimization_metrics, debloat_appx_package, disable_startup_target,
-    localized_tweaks_catalog, restore_appx_package, restore_quarantined_files,
-    restore_startup_target, rollback_setting_change, scan_cleaner_categories, AppxCategory,
-    AppxPackageEntry, CleanerCategoryScan, CleanupCategory, CleanupResult, OptimizationMetrics,
-    PresetLevel, SettingsAdapter, StartupAdapter, StartupTarget, TweakCatalogItem, TweakRisk,
+    is_allowed_cleaner_path, is_startup_folder_location, localized_tweaks_catalog,
+    scan_cleaner_categories, startup_target_from_location, AppxCategory, AppxPackageEntry,
+    CleanerCategoryScan, CleanupCategory, CleanupResult, OptimizationMetrics, PresetLevel,
+    SettingsAdapter, StartupAdapter, StartupTarget, TweakCatalogItem, TweakRisk,
     WindowsAppxAdapter, WindowsSettingsAdapter, WindowsStartupAdapter,
 };
 use crate::paths::AppPaths;
-use crate::recovery::{
-    BackupManager, RollbackManager, RollbackOutcome, WindowsRestorePointProvider,
-};
+use crate::recovery::{BackupManager, WindowsRestorePointProvider};
 use crate::repair::{
     apply_dns_servers, flush_dns_cache, get_current_dns_servers, list_power_plans,
     list_system_restore_points, ping_dns_providers, preset_dns_providers, repair_network,
-    repair_shell_and_cache, repair_windows_update, reset_dns_to_dhcp, rollback_windows_update,
-    set_power_plan, DnsPingResult, DnsProvider, IntegrityContext, IntegrityTool, PowerPlanInfo,
-    RepairProgress, RepairSummary, RestorePointEntry, SystemConnectivityProbe,
+    repair_shell_and_cache, repair_windows_update, reset_dns_to_dhcp, set_power_plan,
+    DnsPingResult, DnsProvider, IntegrityContext, IntegrityTool, PowerPlanInfo, RepairProgress,
+    RepairSummary, RestorePointEntry, SystemConnectivityProbe,
 };
 use crate::ui::preferences::{Language, Preferences};
 use crate::windows::{is_elevated, relaunch_as_administrator, SystemCommandRunner};
@@ -260,93 +258,6 @@ fn map_preview_error(err: PreviewError, lang: Language) -> String {
     }
 }
 
-/// Registry Run entries come with an HKCU/HKLM location; everything else from the scan
-/// is a file inside a Startup folder.
-fn startup_target_from_input(hive_key: &str, name: &str, command: &str) -> StartupTarget {
-    let upper = hive_key.trim().to_ascii_uppercase();
-    if upper.starts_with("HKCU\\")
-        || upper.starts_with("HKLM\\")
-        || upper.starts_with("HKU\\")
-        || upper.starts_with("HKCR\\")
-        || upper.starts_with("HKEY_")
-    {
-        StartupTarget::RegistryRun {
-            hive_key: hive_key.to_string(),
-            name: name.to_string(),
-            command: command.to_string(),
-        }
-    } else {
-        let path = std::path::Path::new(hive_key).join(name);
-        StartupTarget::StartupFolder {
-            file_path: path.to_string_lossy().to_string(),
-        }
-    }
-}
-
-fn is_startup_folder_location(hive_key: &str) -> bool {
-    let normalized = hive_key.replace('/', "\\").to_ascii_lowercase();
-    normalized.contains("\\start menu\\programs\\startup")
-}
-
-/// Roots that the cleaner is allowed to touch. Any path outside these roots supplied by
-/// the frontend is ignored so a compromised webview cannot recycle arbitrary files.
-fn cleaner_allowed_roots() -> Vec<std::path::PathBuf> {
-    let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
-    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
-    let temp = std::env::var("TEMP").unwrap_or_default();
-    let program_data =
-        std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".to_string());
-    let mut roots = vec![
-        std::path::PathBuf::from(&sys_root).join("Temp"),
-        std::path::PathBuf::from(&sys_root).join("Prefetch"),
-        std::path::PathBuf::from(&sys_root)
-            .join("SoftwareDistribution")
-            .join("Download"),
-        std::path::PathBuf::from(&program_data)
-            .join("Microsoft")
-            .join("Windows")
-            .join("WER"),
-    ];
-    if !temp.is_empty() {
-        roots.push(std::path::PathBuf::from(temp));
-    }
-    if !local.is_empty() {
-        roots.push(
-            std::path::PathBuf::from(&local)
-                .join("Microsoft")
-                .join("Windows")
-                .join("Explorer"),
-        );
-        roots.push(
-            std::path::PathBuf::from(&local)
-                .join("Microsoft")
-                .join("Windows")
-                .join("WER"),
-        );
-    }
-    roots
-}
-
-fn is_allowed_cleaner_path(path: &std::path::Path, roots: &[std::path::PathBuf]) -> bool {
-    let normalized = path
-        .to_string_lossy()
-        .replace('/', "\\")
-        .to_ascii_lowercase();
-    if normalized.contains("..") {
-        return false;
-    }
-    roots.iter().any(|root| {
-        let mut prefix = root
-            .to_string_lossy()
-            .replace('/', "\\")
-            .to_ascii_lowercase();
-        if !prefix.ends_with('\\') {
-            prefix.push('\\');
-        }
-        normalized.starts_with(&prefix)
-    })
-}
-
 #[tauri::command]
 pub fn preview_action(
     state: State<'_, AppState>,
@@ -425,7 +336,7 @@ pub fn preview_startup_item(
             &[("key", "lightener.startup")],
         )
     })?;
-    let target = startup_target_from_input(&hive_key, &name, &command);
+    let target = startup_target_from_location(&hive_key, &name, &command);
     let enabled = WindowsStartupAdapter.is_enabled(&target).unwrap_or(true);
     let current_state = if enabled { "enabled" } else { "disabled" };
     let impact = tr_args(lang, "preview.startup_impact", &[("name", &name)]);
@@ -712,7 +623,7 @@ pub async fn disable_startup_item(
     lang: Option<Language>,
 ) -> Result<ActionExecutionDto, String> {
     let lang = lang_or_default(lang);
-    let target = startup_target_from_input(&hive_key, &name, &command);
+    let target = startup_target_from_location(&hive_key, &name, &command);
     if matches!(target, StartupTarget::StartupFolder { .. })
         && !is_startup_folder_location(&hive_key)
     {
@@ -1303,109 +1214,10 @@ pub async fn rollback_history_action(
     let db = Arc::clone(&state.db);
     let bm = state.backup_manager();
     tauri::async_runtime::spawn_blocking(move || {
-        let action = db
-            .get_action(action_id)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| {
-                tr_args(
-                    lang,
-                    "err.action_id_not_found",
-                    &[("id", &action_id.to_string())],
-                )
-            })?;
-        let catalog = ActionCatalog::new();
-
-        match action.action_key.as_str() {
-            "lightener.cleanup"
-            | "lightener.clean_temp"
-            | "lightener.clean_wu_cache"
-            | "lightener.clean_browser_shader"
-            | "lightener.clean_old_logs"
-            | "repair.shell" => {
-                let count =
-                    restore_quarantined_files(&db, &bm, action_id).map_err(|e| e.to_string())?;
-                Ok(tr_args(
-                    lang,
-                    "msg.files_restored",
-                    &[("count", &count.to_string())],
-                ))
-            }
-            "lightener.startup" => {
-                let outcome = restore_startup_target(&db, &bm, &WindowsStartupAdapter, action_id)
-                    .map_err(|e| e.to_string())?;
-                Ok(format_rollback_outcome(outcome, lang))
-            }
-            "lightener.settings" | "lightener.tweaks" => {
-                let outcome = rollback_setting_change(&db, &bm, &WindowsSettingsAdapter, action_id)
-                    .map_err(|e| e.to_string())?;
-                Ok(format_rollback_outcome(outcome, lang))
-            }
-            "lightener.appx" => {
-                restore_appx_package(&db, &bm, &WindowsAppxAdapter, action_id)
-                    .map_err(|e| e.to_string())?;
-                Ok(tr(lang, "msg.uwp_reinstalled"))
-            }
-            "repair.windows_update" => {
-                let count =
-                    rollback_windows_update(&db, &bm, action_id).map_err(|e| e.to_string())?;
-                Ok(tr_args(
-                    lang,
-                    "msg.wu_rollback_done",
-                    &[("count", &count.to_string())],
-                ))
-            }
-            _ => {
-                let spec = catalog.get(&action.action_key).ok_or_else(|| {
-                    tr_args(lang, "err.action_not_found", &[("key", &action.action_key)])
-                })?;
-                if spec.recovery_mode != RecoveryMode::WindowsRecoveryGuided {
-                    // Never pretend a direct rollback succeeded when no applier exists.
-                    return Err(tr_args(
-                        lang,
-                        "err.rollback_unsupported",
-                        &[("key", &action.action_key)],
-                    ));
-                }
-                struct GuidedOnly;
-                impl crate::recovery::RollbackApplier for GuidedOnly {
-                    fn current_state(&self, _: &str) -> Result<String, String> {
-                        Ok(String::new())
-                    }
-                    fn apply_restore(
-                        &self,
-                        _: &crate::recovery::BackupArtifact,
-                    ) -> Result<(), String> {
-                        Ok(())
-                    }
-                }
-                let rm = RollbackManager::new(&bm, &catalog);
-                let outcome = rm
-                    .recover_action(&db, action_id, &GuidedOnly)
-                    .map_err(|e| e.to_string())?;
-                Ok(format_rollback_outcome(outcome, lang))
-            }
-        }
+        crate::recovery::rollback_action(&db, &bm, action_id, lang)
     })
     .await
     .map_err(|e| e.to_string())?
-}
-
-fn format_rollback_outcome(outcome: RollbackOutcome, lang: Language) -> String {
-    match outcome {
-        RollbackOutcome::RolledBack {
-            restored_target, ..
-        } => tr_args(
-            lang,
-            "msg.rollback_restored",
-            &[("target", &restored_target)],
-        ),
-        RollbackOutcome::ConflictDetected { reason, .. } => reason,
-        RollbackOutcome::GuidedWindowsRecovery(guide) => tr_args(
-            lang,
-            "msg.guided_recovery",
-            &[("scope", &guide.scope), ("steps", &guide.steps.join(" | "))],
-        ),
-    }
 }
 
 #[cfg(test)]

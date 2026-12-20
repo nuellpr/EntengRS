@@ -446,6 +446,65 @@ fn move_file_cross_device(src: &Path, dst: &Path) -> std::io::Result<()> {
     }
 }
 
+/// Roots that the cleaner is allowed to touch. Any path outside these roots supplied by
+/// the frontend or CLI is ignored so arbitrary files cannot be recycled.
+pub fn cleaner_allowed_roots() -> Vec<std::path::PathBuf> {
+    let sys_root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let temp = std::env::var("TEMP").unwrap_or_default();
+    let program_data =
+        std::env::var("ProgramData").unwrap_or_else(|_| r"C:\ProgramData".to_string());
+    let mut roots = vec![
+        std::path::PathBuf::from(&sys_root).join("Temp"),
+        std::path::PathBuf::from(&sys_root).join("Prefetch"),
+        std::path::PathBuf::from(&sys_root)
+            .join("SoftwareDistribution")
+            .join("Download"),
+        std::path::PathBuf::from(&program_data)
+            .join("Microsoft")
+            .join("Windows")
+            .join("WER"),
+    ];
+    if !temp.is_empty() {
+        roots.push(std::path::PathBuf::from(temp));
+    }
+    if !local.is_empty() {
+        roots.push(
+            std::path::PathBuf::from(&local)
+                .join("Microsoft")
+                .join("Windows")
+                .join("Explorer"),
+        );
+        roots.push(
+            std::path::PathBuf::from(&local)
+                .join("Microsoft")
+                .join("Windows")
+                .join("WER"),
+        );
+    }
+    roots
+}
+
+pub fn is_allowed_cleaner_path(path: &std::path::Path, roots: &[std::path::PathBuf]) -> bool {
+    let normalized = path
+        .to_string_lossy()
+        .replace('/', "\\")
+        .to_ascii_lowercase();
+    if normalized.contains("..") {
+        return false;
+    }
+    roots.iter().any(|root| {
+        let mut prefix = root
+            .to_string_lossy()
+            .replace('/', "\\")
+            .to_ascii_lowercase();
+        if !prefix.ends_with('\\') {
+            prefix.push('\\');
+        }
+        normalized.starts_with(&prefix)
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

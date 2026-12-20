@@ -41,7 +41,7 @@
 
 ## Tentang EntengRS
 
-EntengRS adalah utilitas desktop Windows yang menggabungkan diagnostik, optimasi ringan, debloat, pembersihan file, perbaikan sistem, pengaturan DNS, dan riwayat pemulihan dalam satu antarmuka.
+EntengRS adalah utilitas desktop Windows yang menggabungkan diagnostik, optimasi ringan, debloat, pembersihan file, perbaikan sistem, pengaturan DNS, dan riwayat pemulihan dalam satu antarmuka — tersedia sebagai aplikasi desktop (GUI) dan antarmuka command-line untuk PowerShell/CMD.
 
 Setiap tindakan yang mengubah sistem mengikuti alur yang sama: **pratinjau → konfirmasi → cadangan wajib → eksekusi → catat riwayat → dapat diurungkan**. Tidak ada telemetri dan tidak ada panggilan jaringan dari aplikasi; seluruh data tersimpan lokal di komputer pengguna.
 
@@ -106,6 +106,14 @@ Spesifikasi kebutuhan lengkap tersedia di [`entengrs-prd.md`](entengrs-prd.md).
 - Bahasa antarmuka: **Bahasa Indonesia** dan **English**.
 - Tema: **Obsidian Forge (Gelap)** dan **Alabaster Studio (Terang)**.
 - Informasi runtime (versi, arsitektur, direktori data) dan preferensi tersimpan di disk.
+
+### CLI (PowerShell dan CMD)
+
+- Executable konsol **`enteng-cli.exe`** dibangun bersama aplikasi desktop dan dapat dipakai dari **PowerShell** maupun **CMD**.
+- **Wajib dijalankan sebagai Administrator.** Tanpa hak Administrator, perintah operasional ditolak dengan pesan jelas dan exit code `2`.
+- Opsi `--elevate` memunculkan prompt UAC lalu membuka ulang perintah di jendela Administrator; wrapper `scripts/entengrs.ps1` dan `scripts/entengrs.cmd` sudah mengaktifkannya otomatis.
+- Perintah yang tersedia: `scan`, `tweaks` (`list`, `apply`, `preset`), `startup` (`list`, `disable`), `debloat` (`list`, `remove`), `cleaner` (`scan`, `run`), `repair` (`integrity`, `windows-update`, `network`, `shell`), `dns` (`show`, `ping`, `set`, `reset`, `flush`), `history` (`list`, `show`, `rollback`), `power` (`list`, `set`), dan `restore-point` (`list`, `create`).
+- Mendukung keluaran `--json` untuk otomasi, `--yes` untuk melewati konfirmasi, `--lang id|en`, serta mengikuti kontrak yang sama dengan GUI: konfirmasi, cadangan wajib sebelum mutasi, pencatatan riwayat, dan `history rollback`.
 
 ### Keamanan dan Prinsip
 
@@ -173,7 +181,8 @@ cargo build --release
 Hasil build berupa **executable portabel** (tanpa installer):
 
 ```text
-target/release/enteng-rs.exe
+target/release/enteng-rs.exe     # aplikasi desktop (GUI)
+target/release/enteng-cli.exe    # antarmuka command-line (PowerShell/CMD)
 ```
 
 Untuk build dengan target eksplisit (x64/ARM64):
@@ -204,6 +213,39 @@ Tauri akan menjalankan Vite dev server (`http://localhost:5173`) dan membuka jen
 6. **Urungkan bila perlu** dari halaman Riwayat & Pemulihan. Untuk tindakan berpanduan, ikuti langkah pemulihan yang ditampilkan.
 7. **Atur bahasa dan tema** di halaman Pengaturan.
 
+### Penggunaan lewat PowerShell dan CMD
+
+CLI **wajib berjalan sebagai Administrator**. Cara termudah adalah memakai wrapper yang otomatis meminta elevasi UAC:
+
+```powershell
+# PowerShell (dari root proyek)
+.\scripts\entengrs.ps1 scan
+.\scripts\entengrs.ps1 tweaks preset balanced
+.\scripts\entengrs.ps1 cleaner run temp --yes
+.\scripts\entengrs.ps1 repair integrity sfc
+```
+
+```cmd
+REM CMD (dari root proyek)
+scripts\entengrs.cmd scan
+scripts\entengrs.cmd dns set 1.1.1.1 1.0.0.1 --yes
+scripts\entengrs.cmd history list
+```
+
+Jika jendela PowerShell/CMD sudah dibuka sebagai Administrator, executable CLI dapat dipanggil langsung:
+
+```powershell
+.\target\release\enteng-cli.exe scan --json
+.\target\release\enteng-cli.exe --help
+```
+
+Perilaku penting:
+
+- Tanpa hak Administrator, perintah operasional ditolak dengan exit code `2` dan pesan untuk membuka PowerShell/CMD sebagai Administrator atau menambahkan `--elevate`.
+- `--elevate` membuka jendela Administrator baru (UAC) dengan argumen yang sama dan menambahkan `--pause` agar keluaran tetap terlihat.
+- Konfirmasi interaktif ditampilkan sebelum mutasi; gunakan `--yes` untuk otomasi non-interaktif.
+- Kode keluar: `0` sukses, `1` gagal saat eksekusi, `2` kesalahan penggunaan atau bukan Administrator.
+
 ### Lokasi data
 
 | Data | Lokasi default |
@@ -225,22 +267,24 @@ EntengRS/
 ├─ docs/                    # Standar coding dan checklist review
 ├─ locales/backend/         # Katalog teks backend: id.json dan en.json
 ├─ migrations/              # Migrasi skema SQLite (append-only)
-├─ scripts/                 # Skrip gate verifikasi: gates.sh, gates.ps1
+├─ scripts/                 # Skrip gate (gates.*) dan wrapper CLI (entengrs.*)
 ├─ .github/workflows/       # Workflow CI (GitHub Actions)
 ├─ .githooks/               # Pre-commit hook (fmt + typecheck UI)
 ├─ src/
+│  ├─ bin/enteng-cli.rs     # Entry point executable CLI (konsol)
+│  ├─ cli.rs                # Parser argumen dan implementasi perintah CLI
 │  ├─ actions/              # Katalog aksi, validasi kapabilitas, preview, fingerprint
 │  ├─ db/                   # Akses SQLite dan sanitasi log
 │  ├─ diagnostics/          # Kolektor snapshot dan skor kesehatan
 │  ├─ history/              # Rekonsiliasi sesi/aksi yang terputus
 │  ├─ lightener/            # Tweaks, settings, startup, debloat, cleaner, preset
-│  ├─ recovery/             # Artefak cadangan dan manajer rollback
+│  ├─ recovery/             # Artefak cadangan, rollback, dan dispatch pemulihan
 │  ├─ repair/               # Integritas, Windows Update, jaringan, shell, DNS, utilitas
 │  ├─ ui/                   # Preferensi (bahasa, tema)
 │  ├─ windows/              # Elevasi, CommandRunner, validator, worker UAC
 │  ├─ i18n.rs               # Penerjemah katalog backend
 │  ├─ tauri_commands.rs     # Command Tauri dan DTO
-│  └─ main.rs               # Entry point dan registrasi command
+│  └─ main.rs               # Entry point aplikasi desktop dan registrasi command
 ├─ tests/                   # Test integrasi kontrak rilis
 ├─ ui/
 │  ├─ src/pages/            # Halaman per modul
@@ -276,7 +320,7 @@ Gate yang dijalankan:
 | Build UI | `npm --prefix ui run build` |
 | Format Rust | `cargo fmt --check` |
 | Clippy ketat | `cargo clippy --all-targets -- -D warnings` |
-| Test Rust | `cargo test` (65 unit + 5 integrasi) |
+| Test Rust | `cargo test` (71 unit + 5 integrasi) |
 
 Gate yang sama berjalan otomatis di **GitHub Actions** ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) pada setiap push/PR, serta lewat **pre-commit hook**:
 

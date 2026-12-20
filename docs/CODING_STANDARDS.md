@@ -34,6 +34,7 @@ Ini adalah invariant yang tidak bisa ditawar, diturunkan dari PRD. Setiap peruba
 | `src/repair/` | Alat integritas, Windows Update, jaringan, shell, DNS, utilitas | `integrity.rs`, `network.rs`, `windows_update.rs`, `shell.rs`, `dns.rs`, `utilities.rs` |
 | `src/windows/` | Elevasi, `CommandRunner`, `ParameterValidator`, elevated worker | Satu-satunya modul yang boleh berisi blok FFI `unsafe` Windows untuk elevasi |
 | `src/tauri_commands.rs` | Semua command Tauri dan DTO | Lapisan orkestrasi tipis; logika bisnis ada di modul domain |
+| `src/cli.rs` + `src/bin/enteng-cli.rs` | CLI untuk PowerShell/CMD (wajib Administrator) | Memakai modul domain yang sama; validasi path/startup dan dispatch rollback dipakai bersama |
 | `src/i18n.rs` + `locales/backend/*.json` | Katalog teks backend (ID/EN) | `tr`, `tr_args`, `try_tr` |
 | `src/ui/preferences.rs` | Persistensi `Language`, `ThemeMode`, `Preferences` | Tidak ada rendering UI di sini |
 | `ui/src/App.tsx` | Shell aplikasi, alur pratinjau/konfirmasi, toast, polling telemetri | Pemilik `showPreview` / `handlePreview` |

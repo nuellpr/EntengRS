@@ -254,7 +254,7 @@ pub fn detect_issue_hints(snapshot: &SystemSnapshot) -> Vec<SystemIssueHint> {
     hints
 }
 
-fn collect_startup_entries() -> Vec<StartupEntry> {
+pub fn collect_startup_entries() -> Vec<StartupEntry> {
     let mut entries = Vec::new();
     entries.extend(query_run_key(
         r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
@@ -342,7 +342,7 @@ fn scan_startup_folder(dir: &std::path::Path) -> Vec<StartupEntry> {
     entries
 }
 
-fn collect_uwp_apps() -> Vec<UwpAppInfo> {
+pub fn collect_uwp_apps() -> Vec<UwpAppInfo> {
     let output = Command::new("powershell.exe")
         .args([
             "-NoProfile",

@@ -12,9 +12,9 @@ pub use appx::{
 };
 pub use cleaner_scan::{scan_cleaner_categories, scan_dirs, CleanerCategoryScan};
 pub use cleanup::{
-    cleanup_to_recycle_bin, cleanup_via_quarantine, restore_quarantined_files,
-    send_file_to_recycle_bin, CleanupCategory, CleanupError, CleanupResult, QuarantineManifest,
-    QuarantinedItem,
+    cleaner_allowed_roots, cleanup_to_recycle_bin, cleanup_via_quarantine, is_allowed_cleaner_path,
+    restore_quarantined_files, send_file_to_recycle_bin, CleanupCategory, CleanupError,
+    CleanupResult, QuarantineManifest, QuarantinedItem,
 };
 pub use presets::{
     compute_optimization_metrics, run_preset_with_metrics, OptimizationMetrics, PresetError,
@@ -25,7 +25,8 @@ pub use settings::{
     SettingKind, SettingsAdapter, SettingsError, WindowsSettingsAdapter,
 };
 pub use startup::{
-    disable_startup_target, restore_startup_target, StartupAdapter, StartupError, StartupTarget,
+    disable_startup_target, is_startup_folder_location, restore_startup_target,
+    startup_target_from_location, StartupAdapter, StartupError, StartupTarget,
     WindowsStartupAdapter,
 };
 pub use tweaks::{

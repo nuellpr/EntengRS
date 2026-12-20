@@ -297,6 +297,35 @@ fn parse_target_id(id: &str) -> StartupTarget {
     }
 }
 
+/// Registry Run entries come with an HKCU/HKLM location; everything else from the scan
+/// is a file inside a Startup folder.
+pub fn startup_target_from_location(hive_key: &str, name: &str, command: &str) -> StartupTarget {
+    let upper = hive_key.trim().to_ascii_uppercase();
+    if upper.starts_with("HKCU\\")
+        || upper.starts_with("HKLM\\")
+        || upper.starts_with("HKU\\")
+        || upper.starts_with("HKCR\\")
+        || upper.starts_with("HKEY_")
+    {
+        StartupTarget::RegistryRun {
+            hive_key: hive_key.to_string(),
+            name: name.to_string(),
+            command: command.to_string(),
+        }
+    } else {
+        let path = std::path::Path::new(hive_key).join(name);
+        StartupTarget::StartupFolder {
+            file_path: path.to_string_lossy().to_string(),
+        }
+    }
+}
+
+/// True when a location string points inside a Windows Startup folder.
+pub fn is_startup_folder_location(hive_key: &str) -> bool {
+    let normalized = hive_key.replace('/', "\\").to_ascii_lowercase();
+    normalized.contains("\\start menu\\programs\\startup")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

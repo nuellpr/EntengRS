@@ -31,7 +31,7 @@ Jalankan dari root repositori (`D:/EntengRS`):
 | Build produksi UI | `npm --prefix ui run build` | `tsc` + `vite build` sukses; `ui/dist/assets/index-<hash>.js` baru dihasilkan (wajib ada sebelum build Rust) |
 | Format | `cargo fmt --check` | Bersih (baseline 2026-12-20: bersih) |
 | Clippy | `cargo clippy --all-targets -- -D warnings` | Nol warning (baseline 2026-12-20: bersih) |
-| Test Rust | `cargo test` | Semua lulus (baseline: 65 lib + 5 integrasi) |
+| Test Rust | `cargo test` | Semua lulus (baseline: 71 lib + 5 integrasi) |
 | Kompilasi Rust (lib + bin + test) | `cargo check --tests` | Tanpa error, tanpa warning |
 | Exe release (perubahan yang memengaruhi rilis) | `cargo build --release` (atau `scripts/gates.* -Release`) | Sukses; exe meng-embed hash bundle baru dan nama event/command baru |
 | Paritas katalog | dicakup `cargo test` | `id.json` dan `en.json` punya key/placeholder identik; `Record<Key,string>` TS mencakup ID/EN |

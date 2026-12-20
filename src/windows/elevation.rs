@@ -338,16 +338,37 @@ pub fn run_elevated_worker_json(json_payload: &str) -> Result<CommandOutput, Ele
 
 /// Relaunches the current executable with Administrator privileges via UAC prompt.
 pub fn relaunch_as_administrator() -> Result<(), ElevationError> {
+    relaunch_with_args_as_administrator(&[])
+}
+
+/// Relaunches the current executable with Administrator privileges and the given arguments
+/// (each argument is quoted with CommandLineToArgvW rules). Used by the CLI `--elevate` flag
+/// to reopen itself in a new elevated console window.
+pub fn relaunch_with_args_as_administrator(args: &[String]) -> Result<(), ElevationError> {
     let exe_path =
         std::env::current_exe().map_err(|e| ElevationError::ExecutionFailed(e.to_string()))?;
     let verb_w = to_wide("runas");
     let file_w = to_wide(&exe_path.to_string_lossy());
+    let params = args
+        .iter()
+        .map(|arg| quote_windows_arg(arg))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let params_w = if params.is_empty() {
+        None
+    } else {
+        Some(to_wide(&params))
+    };
+    let params_ptr = params_w
+        .as_ref()
+        .map(|wide| wide.as_ptr())
+        .unwrap_or(std::ptr::null());
     let res = unsafe {
         ShellExecuteW(
             std::ptr::null_mut(),
             verb_w.as_ptr(),
             file_w.as_ptr(),
-            std::ptr::null(),
+            params_ptr,
             std::ptr::null(),
             SW_SHOWNORMAL,
         )

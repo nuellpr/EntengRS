@@ -9,6 +9,10 @@ description = "Aplikasi desktop portabel berbasis Rust + Tauri + React untuk men
 name = "enteng-rs"
 path = "src/main.rs"
 
+[[bin]]
+name = "enteng-cli"
+path = "src/bin/enteng-cli.rs"
+
 [dependencies]
 chrono = { version = "0.4", features = ["serde"] }
 rusqlite = { version = "0.32", features = ["bundled"] }
@@ -21,6 +25,7 @@ thiserror = "2"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Win32_System_Console",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
