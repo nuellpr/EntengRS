@@ -1,11 +1,9 @@
 @echo off
 setlocal
-set "ROOT=%~dp0.."
-set "CLI=%ROOT%\target\release\enteng-cli.exe"
-if not exist "%CLI%" (
-  echo enteng-cli.exe belum dibangun.
-  echo Jalankan dari root proyek: npm --prefix ui run build ^&^& cargo build --release
-  exit /b 1
+set "LOCAL_PS1=%~dp0entengrs.ps1"
+if exist "%LOCAL_PS1%" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%LOCAL_PS1%"
+  exit /b %ERRORLEVEL%
 )
-"%CLI%" --elevate %*
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm 'https://raw.githubusercontent.com/nuellpr/EntengRS/main/scripts/entengrs.ps1' | iex"
 exit /b %ERRORLEVEL%

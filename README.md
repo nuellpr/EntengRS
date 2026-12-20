@@ -24,6 +24,7 @@
 
 ## Daftar Isi
 
+- [Jalankan Cepat](#jalankan-cepat)
 - [Tentang EntengRS](#tentang-entengrs)
 - [Fitur](#fitur)
 - [Teknologi](#teknologi)
@@ -36,6 +37,40 @@
 - [Kontribusi](#kontribusi)
 - [Kredit](#kredit)
 - [Lisensi](#lisensi)
+
+---
+
+## Jalankan Cepat
+
+Buka **PowerShell** atau **CMD**, lalu tempel satu perintah berikut. Launcher akan meminta hak Administrator (UAC), mengunduh versi terbaru bila diperlukan, dan langsung membuka aplikasi EntengRS.
+
+**PowerShell**
+
+```powershell
+irm https://raw.githubusercontent.com/nuellpr/EntengRS/main/scripts/entengrs.ps1 | iex
+```
+
+**CMD**
+
+```cmd
+powershell -NoProfile -ExecutionPolicy Bypass -Command "irm https://raw.githubusercontent.com/nuellpr/EntengRS/main/scripts/entengrs.ps1 | iex"
+```
+
+Atau dari salinan lokal repositori:
+
+```powershell
+.\scripts\entengrs.ps1
+```
+
+```cmd
+scripts\entengrs.cmd
+```
+
+Cara kerja launcher:
+
+- Jika sesi belum Administrator, launcher membuka ulang dirinya lewat prompt UAC lalu menjalankan aplikasi sebagai Administrator.
+- Executable dicari berurutan: `ENTENGRS_EXE` → build lokal `target\release\enteng-rs.exe` → salinan terpasang `%LOCALAPPDATA%\EntengRS\bin\enteng-rs.exe` → unduh aset `EntengRS-x64.exe` dari [GitHub Release terbaru](https://github.com/nuellpr/EntengRS/releases/latest).
+- Executable belum ditandatangani secara digital, sehingga Windows SmartScreen dapat menampilkan peringatan saat pertama kali diunduh — pilih **More info → Run anyway** bila Anda memercayai sumbernya.
 
 ---
 
@@ -111,7 +146,7 @@ Spesifikasi kebutuhan lengkap tersedia di [`entengrs-prd.md`](entengrs-prd.md).
 
 - Executable konsol **`enteng-cli.exe`** dibangun bersama aplikasi desktop dan dapat dipakai dari **PowerShell** maupun **CMD**.
 - **Wajib dijalankan sebagai Administrator.** Tanpa hak Administrator, perintah operasional ditolak dengan pesan jelas dan exit code `2`.
-- Opsi `--elevate` memunculkan prompt UAC lalu membuka ulang perintah di jendela Administrator; wrapper `scripts/entengrs.ps1` dan `scripts/entengrs.cmd` sudah mengaktifkannya otomatis.
+- Opsi `--elevate` memunculkan prompt UAC lalu membuka ulang perintah di jendela Administrator; wrapper CLI `scripts/enteng-cli.ps1` dan `scripts/enteng-cli.cmd` sudah mengaktifkannya otomatis.
 - Perintah yang tersedia: `scan`, `tweaks` (`list`, `apply`, `preset`), `startup` (`list`, `disable`), `debloat` (`list`, `remove`), `cleaner` (`scan`, `run`), `repair` (`integrity`, `windows-update`, `network`, `shell`), `dns` (`show`, `ping`, `set`, `reset`, `flush`), `history` (`list`, `show`, `rollback`), `power` (`list`, `set`), dan `restore-point` (`list`, `create`).
 - Mendukung keluaran `--json` untuk otomasi, `--yes` untuk melewati konfirmasi, `--lang id|en`, serta mengikuti kontrak yang sama dengan GUI: konfirmasi, cadangan wajib sebelum mutasi, pencatatan riwayat, dan `history rollback`.
 
@@ -213,23 +248,23 @@ Tauri akan menjalankan Vite dev server (`http://localhost:5173`) dan membuka jen
 6. **Urungkan bila perlu** dari halaman Riwayat & Pemulihan. Untuk tindakan berpanduan, ikuti langkah pemulihan yang ditampilkan.
 7. **Atur bahasa dan tema** di halaman Pengaturan.
 
-### Penggunaan lewat PowerShell dan CMD
+### Penggunaan CLI lewat PowerShell dan CMD
 
-CLI **wajib berjalan sebagai Administrator**. Cara termudah adalah memakai wrapper yang otomatis meminta elevasi UAC:
+Selain launcher GUI (`scripts/entengrs.ps1` / `scripts/entengrs.cmd`), tersedia CLI `enteng-cli.exe` untuk otomasi. CLI **wajib berjalan sebagai Administrator**; wrapper `enteng-cli.ps1` / `enteng-cli.cmd` otomatis meminta elevasi UAC:
 
 ```powershell
 # PowerShell (dari root proyek)
-.\scripts\entengrs.ps1 scan
-.\scripts\entengrs.ps1 tweaks preset balanced
-.\scripts\entengrs.ps1 cleaner run temp --yes
-.\scripts\entengrs.ps1 repair integrity sfc
+.\scripts\enteng-cli.ps1 scan
+.\scripts\enteng-cli.ps1 tweaks preset balanced
+.\scripts\enteng-cli.ps1 cleaner run temp --yes
+.\scripts\enteng-cli.ps1 repair integrity sfc
 ```
 
 ```cmd
 REM CMD (dari root proyek)
-scripts\entengrs.cmd scan
-scripts\entengrs.cmd dns set 1.1.1.1 1.0.0.1 --yes
-scripts\entengrs.cmd history list
+scripts\enteng-cli.cmd scan
+scripts\enteng-cli.cmd dns set 1.1.1.1 1.0.0.1 --yes
+scripts\enteng-cli.cmd history list
 ```
 
 Jika jendela PowerShell/CMD sudah dibuka sebagai Administrator, executable CLI dapat dipanggil langsung:
@@ -267,7 +302,7 @@ EntengRS/
 ├─ docs/                    # Standar coding dan checklist review
 ├─ locales/backend/         # Katalog teks backend: id.json dan en.json
 ├─ migrations/              # Migrasi skema SQLite (append-only)
-├─ scripts/                 # Skrip gate (gates.*) dan wrapper CLI (entengrs.*)
+├─ scripts/                 # Launcher GUI (entengrs.*), wrapper CLI (enteng-cli.*), gate (gates.*)
 ├─ .github/workflows/       # Workflow CI (GitHub Actions)
 ├─ .githooks/               # Pre-commit hook (fmt + typecheck UI)
 ├─ src/
