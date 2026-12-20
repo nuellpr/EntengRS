@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 
 $Repo = "nuellpr/EntengRS"
 $RawUrl = "https://raw.githubusercontent.com/$Repo/main/scripts/entengrs.ps1"
-$ApiLatest = "https://api.github.com/repos/$Repo/releases/latest"
+$DownloadUrl = "https://github.com/$Repo/releases/latest/download/EntengRS-x64.exe"
 $InstallDir = Join-Path $env:LOCALAPPDATA "EntengRS\bin"
 $InstalledExe = Join-Path $InstallDir "enteng-rs.exe"
 $AssetName = "EntengRS-x64.exe"
@@ -73,24 +73,31 @@ function Resolve-EntengExe {
 
     Write-Host "Mengunduh EntengRS versi terbaru dari GitHub..." -ForegroundColor Cyan
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $headers = @{ "User-Agent" = "EntengRS-Launcher" }
-    $release = Invoke-RestMethod -Uri $ApiLatest -Headers $headers -UseBasicParsing
-    $asset = $release.assets | Where-Object { $_.name -eq $AssetName } | Select-Object -First 1
-    if (-not $asset) {
-        $asset = $release.assets | Where-Object { $_.name -like "*.exe" } | Select-Object -First 1
-    }
-    if (-not $asset) {
-        throw "Rilis terbaru di GitHub tidak memiliki aset executable (.exe)."
-    }
     if (-not (Test-Path -LiteralPath $InstallDir)) {
         New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
     }
     $tempFile = "$InstalledExe.download"
-    Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $tempFile -UseBasicParsing
+    try {
+        Invoke-WebRequest -Uri $DownloadUrl -OutFile $tempFile -UseBasicParsing
+    } catch {
+        Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue
+        throw "Gagal mengunduh dari GitHub: $($_.Exception.Message)"
+    }
     $downloaded = Get-Item -LiteralPath $tempFile
     if ($downloaded.Length -lt 1MB) {
         Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue
         throw "Berkas unduhan tidak valid (ukuran terlalu kecil)."
+    }
+    $stream = [System.IO.File]::OpenRead($tempFile)
+    try {
+        $header = New-Object byte[] 2
+        [void]$stream.Read($header, 0, 2)
+    } finally {
+        $stream.Close()
+    }
+    if ($header[0] -ne 0x4D -or $header[1] -ne 0x5A) {
+        Remove-Item -LiteralPath $tempFile -Force -ErrorAction SilentlyContinue
+        throw "Berkas unduhan bukan executable Windows yang valid."
     }
     Move-Item -LiteralPath $tempFile -Destination $InstalledExe -Force
     return $InstalledExe

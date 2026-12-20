@@ -69,7 +69,7 @@ scripts\entengrs.cmd
 Cara kerja launcher:
 
 - Jika sesi belum Administrator, launcher membuka ulang dirinya lewat prompt UAC lalu menjalankan aplikasi sebagai Administrator.
-- Executable dicari berurutan: `ENTENGRS_EXE` → build lokal `target\release\enteng-rs.exe` → salinan terpasang `%LOCALAPPDATA%\EntengRS\bin\enteng-rs.exe` → unduh aset `EntengRS-x64.exe` dari [GitHub Release terbaru](https://github.com/nuellpr/EntengRS/releases/latest).
+- Executable dicari berurutan: `ENTENGRS_EXE` → build lokal `target\release\enteng-rs.exe` → salinan terpasang `%LOCALAPPDATA%\EntengRS\bin\enteng-rs.exe` → unduh langsung `EntengRS-x64.exe` dari URL rilis terbaru (`releases/latest/download/EntengRS-x64.exe`) tanpa memakai API GitHub.
 - Executable belum ditandatangani secara digital, sehingga Windows SmartScreen dapat menampilkan peringatan saat pertama kali diunduh — pilih **More info → Run anyway** bila Anda memercayai sumbernya.
 
 ---
