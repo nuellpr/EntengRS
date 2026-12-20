@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# EntengRS pre-commit hook (fast subset only).
+# Enable once per clone:
+#   git config core.hooksPath .githooks
+# Full gates (clippy, tests, UI build) run in CI and via scripts/gates.sh|ps1.
+set -e
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+cargo fmt --check
+
+if [ -d "ui/node_modules" ]; then
+  npm --prefix ui run typecheck
+else
+  echo "pre-commit: ui/node_modules missing, skipping UI typecheck." >&2
+fi

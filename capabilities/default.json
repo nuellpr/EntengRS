@@ -1,0 +1,9 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability-schema",
+  "identifier": "default",
+  "description": "Default capabilities for EntengRS main window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default"
+  ]
+}

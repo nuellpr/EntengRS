@@ -1,0 +1,12 @@
+pub mod actions;
+pub mod db;
+pub mod diagnostics;
+pub mod history;
+pub mod i18n;
+pub mod lightener;
+pub mod paths;
+pub mod recovery;
+pub mod repair;
+pub mod tauri_commands;
+pub mod ui;
+pub mod windows;
